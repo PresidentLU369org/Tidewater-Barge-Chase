@@ -1,0 +1,654 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>Tidewater Barge Chase Overtime Rotation Tracker</title>
+<style>
+  :root {
+    --bg: #f8fafc;
+    --card: #ffffff;
+    --accent: #0ea5e9;
+    --accent-hover: #0284c7;
+    --success: #22c55e;
+    --next: #dcfce7;
+    --next-border: #16a34a;
+    --text: #0f172a;
+    --muted: #64748b;
+    --border: #e2e8f0;
+    --danger: #ef4444;
+  }
+  * { box-sizing: border-box; }
+  body {
+    font-family: system-ui, -apple-system, Segoe UI, Roboto, sans-serif;
+    background: var(--bg);
+    color: var(--text);
+    margin: 0;
+    padding: 1.5rem;
+  }
+  .container { max-width: 900px; margin: 0 auto; }
+  h1 { font-size: 1.8rem; margin: 0 0 0.25rem; }
+  .subtitle { color: var(--muted); margin-bottom: 1.5rem; }
+  .grid { display: grid; grid-template-columns: 1fr 1fr; gap: 1rem; }
+  @media (max-width: 700px) { .grid { grid-template-columns: 1fr; } }
+  .card {
+    background: var(--card);
+    border-radius: 12px;
+    padding: 1.25rem;
+    box-shadow: 0 1px 3px rgba(0,0,0,0.06);
+    margin-bottom: 1rem;
+  }
+  h2 { font-size: 1.15rem; margin: 0 0 1rem; }
+  .add-form, .form-row { display: flex; gap: 0.5rem; margin-bottom: 0.75rem; flex-wrap: wrap; }
+  input, select {
+    padding: 0.6rem 0.75rem;
+    border: 1px solid var(--border);
+    border-radius: 8px;
+    font-size: 0.95rem;
+    flex: 1;
+    min-width: 120px;
+  }
+  input:focus, select:focus {
+    outline: none;
+    border-color: var(--accent);
+    box-shadow: 0 0 0 3px rgba(14,165,233,0.15);
+  }
+  button {
+    background: var(--accent);
+    color: white;
+    border: none;
+    padding: 0.6rem 1rem;
+    border-radius: 8px;
+    font-size: 0.9rem;
+    font-weight: 500;
+    cursor: pointer;
+  }
+  button:hover { background: var(--accent-hover); }
+  button.secondary { background: #f1f5f9; color: var(--text); }
+  button.secondary:hover { background: #e2e8f0; }
+  button.danger { background: #fee2e2; color: #b91c1c; }
+  button.danger:hover { background: #fecaca; }
+  .list { list-style: none; padding: 0; margin: 0; }
+  .list li {
+    display: flex;
+    align-items: center;
+    gap: 0.6rem;
+    padding: 0.7rem 0.85rem;
+    border: 1px solid var(--border);
+    border-radius: 8px;
+    margin-bottom: 0.4rem;
+    background: white;
+  }
+  .list li.next {
+    background: var(--next);
+    border-color: var(--next-border);
+    font-weight: 600;
+  }
+  .rank {
+    width: 1.6rem; height: 1.6rem;
+    background: #f1f5f9;
+    border-radius: 50%;
+    display: flex; align-items: center; justify-content: center;
+    font-size: 0.8rem; font-weight: 600; color: var(--muted); flex-shrink: 0;
+  }
+  .list li.next .rank { background: var(--next-border); color: white; }
+  .name { flex: 1; }
+  .actions { display: flex; gap: 0.3rem; }
+  .schedule-table, .log-table {
+    width: 100%;
+    border-collapse: collapse;
+    font-size: 0.85rem;
+  }
+  .schedule-table th, .schedule-table td,
+  .log-table th, .log-table td {
+    border: 1px solid var(--border);
+    padding: 0.5rem 0.4rem;
+    text-align: center;
+  }
+  .schedule-table th, .log-table th { background: #f8fafc; font-weight: 600; }
+  .empty { text-align: center; color: var(--muted); padding: 1.5rem; }
+  .controls { display: flex; gap: 0.5rem; flex-wrap: wrap; margin-bottom: 1rem; }
+  .footer { text-align: center; font-size: 0.8rem; color: var(--muted); margin-top: 1rem; }
+  .log-controls { display: flex; gap: 0.5rem; margin-bottom: 0.75rem; flex-wrap: wrap; }
+</style>
+</head>
+<body>
+<div class="container">
+  <h1>Tidewater Barge Chase Overtime Rotation Tracker</h1>
+  <p class="subtitle">Track overtime rotation. Data saves in your browser. OT events are logged and can be downloaded as a spreadsheet (CSV).</p>
+
+  <div class="card" id="adminControls" style="margin-bottom:1rem;">
+    <h2>Login</h2>
+    <label style="display:block;font-size:0.9rem;margin-bottom:0.4rem;color:var(--muted);">Select profile then enter password:</label>
+    <div style="display:flex;gap:0.5rem;flex-wrap:wrap;margin-bottom:0.5rem;">
+      <select id="profileSelect" style="max-width:200px;"></select>
+      <input type="password" id="adminPassword" placeholder="Password" style="max-width:180px;">
+      <button type="button" id="unlockAdminBtn" class="secondary">Unlock</button>
+      <button type="button" id="lockAdminBtn" class="danger" style="display:none;">Lock</button>
+    </div>
+    <div id="adminStatus" style="font-size:0.85rem;color:var(--muted);margin-top:0.4rem;">Locked — enter a profile password to unlock</div>
+    <form class="add-form" id="addForm" style="display:none;margin-top:1rem;">
+      <input type="text" id="nameInput" placeholder="Employee name" required>
+      <input type="tel" id="phoneInput" placeholder="Phone number" style="min-width:140px">
+      <button type="submit">Add</button>
+    </form>
+    <div id="profilesSection" style="display:none;margin-top:1.5rem;">
+      <h3 style="font-size:1rem;margin:0 0 0.75rem;">Manage Login Profiles (up to 10)</h3>
+      <p style="font-size:0.85rem;color:var(--muted);margin:0 0 0.75rem;">Profile 1 is the Admin profile (password matches the main admin password). Other profiles can log in with limited access.</p>
+      <div id="profilesList"></div>
+      <button type="button" id="saveProfilesBtn" class="secondary" style="margin-top:0.5rem;">Save Profiles</button>
+    </div>
+  </div>
+
+  <div id="mainContent" style="display:none;">
+  <div class="card">
+    <h2>Employees & Overtime Rotation</h2>
+    <div style="margin-bottom:1rem;">
+      <label for="confirmDate" style="display:block;font-size:0.9rem;margin-bottom:0.4rem;color:var(--muted);">Enter today's date to enable Mark OT accepted / OT refused / No answer:</label>
+      <input type="date" id="confirmDate" style="max-width:200px;">
+    </div>
+    <ul class="list" id="rotationList"></ul>
+    <div class="empty" id="emptyState">Add employees to start.</div>
+  </div>
+
+  <!-- OT Log / Spreadsheet Tracking -->
+  <div class="card">
+    <h2>Overtime Log (Spreadsheet Tracking)</h2>
+    <p style="font-size:0.9rem;color:var(--muted);margin:0 0 0.75rem;">Each time you click “Mark OT accepted”, “OT refused”, or “No answer”, the event is logged here. Download as CSV to open in Excel or Google Sheets.</p>
+    <div class="log-controls" id="logControls" style="display:none;">
+      <button id="downloadLogBtn" class="secondary">Download OT Log as CSV</button>
+      <button id="clearLogBtn" class="danger">Clear Log</button>
+    </div>
+    <div id="otLogOutput"></div>
+  </div>
+  </div>
+
+  <div class="footer">All data stays in this browser. No server needed. CSV download works offline.</div>
+</div>
+
+<script>
+const STORAGE_KEY = 'shift-scheduler-v1';
+const LOG_KEY = 'shift-scheduler-ot-log-v1';
+const PROFILES_KEY = 'shift-scheduler-profiles-v1';
+const ADMIN_PASSWORD = 'admin'; // Profile 1 uses this
+let employees = []; // {name, phone, otPosition}
+let otLog = [];     // {name, timestamp, date, note}
+let profiles = [];  // {id, name, password}
+let isAdmin = false;
+let isLoggedIn = false;
+let currentProfile = null;
+
+function load() {
+  try {
+    const raw = localStorage.getItem(STORAGE_KEY);
+    employees = raw ? JSON.parse(raw) : [];
+  } catch { employees = []; }
+
+  try {
+    const rawLog = localStorage.getItem(LOG_KEY);
+    otLog = rawLog ? JSON.parse(rawLog) : [];
+  } catch { otLog = []; }
+
+  try {
+    const rawProfiles = localStorage.getItem(PROFILES_KEY);
+    profiles = rawProfiles ? JSON.parse(rawProfiles) : [];
+  } catch { profiles = []; }
+
+  // Ensure profile 1 exists and uses admin password
+  if (profiles.length === 0 || profiles[0].id !== 1) {
+    profiles = [{ id: 1, name: 'Admin', password: ADMIN_PASSWORD }, ...profiles.filter(p => p.id !== 1)];
+    while (profiles.length < 10) {
+      profiles.push({ id: profiles.length + 1, name: `User ${profiles.length + 1}`, password: '' });
+    }
+    profiles = profiles.slice(0, 10);
+    saveProfiles();
+  }
+
+  renderRotation();
+  renderOTLog();
+  updateAdminUI();
+  renderProfiles();
+  populateProfileSelect();
+}
+
+function save() {
+  localStorage.setItem(STORAGE_KEY, JSON.stringify(employees));
+}
+
+function saveLog() {
+  localStorage.setItem(LOG_KEY, JSON.stringify(otLog));
+}
+
+function saveProfiles() {
+  localStorage.setItem(PROFILES_KEY, JSON.stringify(profiles));
+}
+
+function renderProfiles() {
+  const container = document.getElementById('profilesList');
+  if (!container) return;
+  container.innerHTML = '';
+  profiles.forEach((p, idx) => {
+    const div = document.createElement('div');
+    div.style.cssText = 'display:flex;gap:0.5rem;margin-bottom:0.5rem;align-items:center;flex-wrap:wrap;';
+    div.innerHTML = `
+      <span style="min-width:70px;font-size:0.85rem;">Profile ${p.id}:</span>
+      <input type="text" value="${escapeHtml(p.name)}" data-idx="${idx}" class="profile-name" style="flex:1;min-width:100px;padding:0.4rem;">
+      <input type="password" value="${escapeHtml(p.password)}" data-idx="${idx}" class="profile-pw" placeholder="Password" style="flex:1;min-width:100px;padding:0.4rem;">
+      ${idx === 0 ? '<span style="font-size:0.75rem;color:var(--muted);">(Admin)</span>' : ''}
+    `;
+    container.appendChild(div);
+  });
+}
+
+function saveProfileChanges() {
+  document.querySelectorAll('.profile-name').forEach(input => {
+    const idx = parseInt(input.dataset.idx);
+    profiles[idx].name = input.value.trim() || profiles[idx].name;
+  });
+  document.querySelectorAll('.profile-pw').forEach(input => {
+    const idx = parseInt(input.dataset.idx);
+    profiles[idx].password = input.value;
+  });
+  // Force profile 1 password to match admin
+  profiles[0].password = ADMIN_PASSWORD;
+  saveProfiles();
+  alert('Profiles saved.');
+  renderProfiles();
+  populateProfileSelect();
+}
+
+function updateAdminUI() {
+  const addForm = document.getElementById('addForm');
+  const unlockBtn = document.getElementById('unlockAdminBtn');
+  const lockBtn = document.getElementById('lockAdminBtn');
+  const status = document.getElementById('adminStatus');
+  const empty = document.getElementById('emptyState');
+  const logControls = document.getElementById('logControls');
+  const profilesSection = document.getElementById('profilesSection');
+  const mainContent = document.getElementById('mainContent');
+
+  if (isLoggedIn) {
+    if (mainContent) mainContent.style.display = 'block';
+    unlockBtn.style.display = 'none';
+    lockBtn.style.display = 'inline-block';
+    status.textContent = isAdmin ? 'Admin unlocked' : `Logged in as ${currentProfile?.name || 'User'}`;
+    status.style.color = isAdmin ? 'var(--success)' : 'var(--accent)';
+    if (isAdmin) {
+      addForm.style.display = 'flex';
+      logControls.style.display = 'flex';
+      if (profilesSection) profilesSection.style.display = 'block';
+    } else {
+      addForm.style.display = 'none';
+      logControls.style.display = 'none';
+      if (profilesSection) profilesSection.style.display = 'none';
+    }
+    if (employees.length === 0) empty.textContent = isAdmin ? 'Add employees to start.' : 'No employees yet.';
+  } else {
+    if (mainContent) mainContent.style.display = 'none';
+    addForm.style.display = 'none';
+    unlockBtn.style.display = 'inline-block';
+    lockBtn.style.display = 'none';
+    status.textContent = 'Locked — enter a profile password to unlock';
+    status.style.color = 'var(--muted)';
+    logControls.style.display = 'none';
+    if (profilesSection) profilesSection.style.display = 'none';
+  }
+  renderRotation();
+}
+
+function lockAdmin() {
+  isAdmin = false;
+  isLoggedIn = false;
+  currentProfile = null;
+  updateAdminUI();
+}
+
+function populateProfileSelect() {
+  const select = document.getElementById('profileSelect');
+  if (!select) return;
+  select.innerHTML = '';
+  profiles.forEach(p => {
+    if (!p.name) p.name = `Profile ${p.id}`;
+    const opt = document.createElement('option');
+    opt.value = p.id;
+    opt.textContent = p.name;
+    select.appendChild(opt);
+  });
+}
+
+function unlockAdmin() {
+  const select = document.getElementById('profileSelect');
+  const pw = document.getElementById('adminPassword').value;
+  const selectedId = parseInt(select.value);
+  const matched = profiles.find(p => p.id === selectedId && p.password && p.password === pw);
+  if (matched) {
+    isLoggedIn = true;
+    currentProfile = matched;
+    isAdmin = (matched.id === 1);
+    document.getElementById('adminPassword').value = '';
+    updateAdminUI();
+    alert(`Logged in as ${matched.name}`);
+  } else {
+    alert('Incorrect password for the selected profile.');
+  }
+}
+
+function renderRotation() {
+  const list = document.getElementById('rotationList');
+  const empty = document.getElementById('emptyState');
+  list.innerHTML = '';
+
+  if (employees.length === 0) {
+    empty.style.display = 'block';
+    return;
+  }
+  empty.style.display = 'none';
+
+  // Sort by otPosition (lower = next up)
+  const sorted = [...employees].sort((a, b) => a.otPosition - b.otPosition);
+
+  sorted.forEach((emp, index) => {
+    const li = document.createElement('li');
+    if (index === 0) li.classList.add('next');
+
+    li.innerHTML = `
+      <div class="rank">${index + 1}</div>
+      <div class="name">
+        ${escapeHtml(emp.name)}
+        ${emp.phone ? `
+          <div style="font-size:0.8rem;color:var(--muted);font-weight:normal;display:flex;align-items:center;gap:0.4rem;flex-wrap:wrap;margin-top:0.2rem;">
+            ${escapeHtml(emp.phone)}
+            <button type="button" class="secondary contact-btn" style="padding:0.5rem 0.9rem;font-size:0.9rem;" data-phone="${escapeHtml(emp.phone.replace(/[^0-9+]/g, ''))}">Text</button>
+            <button type="button" class="secondary call-btn" style="padding:0.5rem 0.9rem;font-size:0.9rem;" data-phone="${escapeHtml(emp.phone.replace(/[^0-9+]/g, ''))}">Call</button>
+          </div>
+        ` : ''}
+      </div>
+      <div class="actions">
+        ${isAdmin ? '<button class="secondary edit-btn">Edit</button> <button class="danger remove-btn">✕</button>' : ''}
+      </div>
+    `;
+
+    li.querySelector('.edit-btn')?.addEventListener('click', () => startEdit(emp, li));
+    li.querySelector('.remove-btn')?.addEventListener('click', () => removeEmp(emp));
+    li.querySelector('.call-btn')?.addEventListener('click', (e) => {
+      const phone = e.target.dataset.phone;
+      if (!phone) return;
+      // Require today's date before calling
+      const dateInput = document.getElementById('confirmDate');
+      const entered = dateInput.value;
+      if (!entered) {
+        alert('Please enter today\'s date first.');
+        dateInput.focus();
+        return;
+      }
+      const today = new Date();
+      const year = today.getFullYear();
+      const month = String(today.getMonth() + 1).padStart(2, '0');
+      const day = String(today.getDate()).padStart(2, '0');
+      const todayStr = `${year}-${month}-${day}`;
+      if (entered !== todayStr) {
+        alert(`The date must be today's date (${today.toLocaleDateString()}).`);
+        dateInput.focus();
+        return;
+      }
+      // Only allow outcome marking if this is the top of the rotation
+      const isTop = index === 0;
+      // Dial the number
+      window.location.href = `tel:${phone}`;
+      if (!isTop) return; // Don't show outcome options for non-top people
+      // Show outcome buttons after a short delay
+      setTimeout(() => {
+        const outcomeDiv = document.createElement('div');
+        outcomeDiv.style.cssText = 'margin-top:0.5rem;display:flex;gap:0.3rem;flex-wrap:wrap;';
+        outcomeDiv.innerHTML = `
+          <span style="font-size:0.8rem;color:var(--muted);align-self:center;">Outcome:</span>
+          <button type="button" class="secondary" style="padding:0.5rem 0.9rem;font-size:0.9rem;">OT accepted</button>
+          <button type="button" class="secondary" style="padding:0.5rem 0.9rem;font-size:0.9rem;">OT refused</button>
+          <button type="button" class="secondary" style="padding:0.5rem 0.9rem;font-size:0.9rem;">No answer</button>
+          <button type="button" class="danger" style="padding:0.5rem 0.9rem;font-size:0.9rem;">Cancel</button>
+        `;
+        const buttons = outcomeDiv.querySelectorAll('button');
+        buttons[0].onclick = () => { logOutcome(emp, 'OT accepted'); outcomeDiv.remove(); };
+        buttons[1].onclick = () => { logOutcome(emp, 'OT refused'); outcomeDiv.remove(); };
+        buttons[2].onclick = () => { logOutcome(emp, 'No answer'); outcomeDiv.remove(); };
+        buttons[3].onclick = () => outcomeDiv.remove();
+        e.target.parentElement.appendChild(outcomeDiv);
+      }, 1500);
+    });
+    li.querySelector('.contact-btn')?.addEventListener('click', (e) => {
+      const phone = e.target.dataset.phone;
+      if (!phone) return;
+      const message = encodeURIComponent('Barge Chaser Overtime');
+      const isIOS = /iPad|iPhone|iPod/.test(navigator.userAgent) && !window.MSStream;
+      const smsLink = isIOS 
+        ? `sms:${phone}&body=${message}` 
+        : `sms:${phone}?body=${message}`;
+      window.location.href = smsLink;
+    });
+
+    list.appendChild(li);
+  });
+}
+
+function startEdit(emp, li) {
+  const nameDiv = li.querySelector('.name');
+  nameDiv.innerHTML = `
+    <input type="text" class="edit-name" value="${escapeHtml(emp.name)}" style="width:100%;margin-bottom:0.3rem;padding:0.3rem;">
+    <input type="tel" class="edit-phone" value="${escapeHtml(emp.phone || '')}" placeholder="Phone number" style="width:100%;margin-bottom:0.3rem;padding:0.3rem;">
+    <div style="display:flex;gap:0.3rem;">
+      <button type="button" class="save-edit secondary" style="padding:0.3rem 0.6rem;font-size:0.8rem;">Save</button>
+      <button type="button" class="cancel-edit danger" style="padding:0.3rem 0.6rem;font-size:0.8rem;">Cancel</button>
+    </div>
+  `;
+
+  nameDiv.querySelector('.save-edit').addEventListener('click', () => {
+    const newName = nameDiv.querySelector('.edit-name').value.trim();
+    const newPhone = nameDiv.querySelector('.edit-phone').value.trim();
+    if (!newName) {
+      alert('Name is required.');
+      return;
+    }
+    if (newName.toLowerCase() !== emp.name.toLowerCase() && employees.some(e => e !== emp && e.name.toLowerCase() === newName.toLowerCase())) {
+      alert('Name must be unique.');
+      return;
+    }
+    emp.name = newName;
+    emp.phone = newPhone;
+    save();
+    renderRotation();
+  });
+
+  nameDiv.querySelector('.cancel-edit').addEventListener('click', () => {
+    renderRotation();
+  });
+}
+
+function logOutcome(emp, note) {
+  const now = new Date();
+  otLog.push({
+    name: emp.name,
+    phone: emp.phone || '',
+    timestamp: now.toISOString(),
+    date: now.toLocaleDateString(),
+    time: now.toLocaleTimeString(),
+    note: note,
+    loggedInAs: currentProfile ? currentProfile.name : 'Unknown'
+  });
+  saveLog();
+
+  // Move this person to the end of the rotation and re-normalize
+  const others = employees.filter(e => e !== emp);
+  others.sort((a, b) => a.otPosition - b.otPosition);
+  others.forEach((e, i) => e.otPosition = i);
+  emp.otPosition = others.length;
+  save();
+  renderRotation();
+  renderOTLog();
+}
+
+function markOT(emp, note) {
+  const dateInput = document.getElementById('confirmDate');
+  const entered = dateInput.value;
+  if (!entered) {
+    alert('Please enter today\'s date first.');
+    dateInput.focus();
+    return;
+  }
+
+  const today = new Date();
+  const year = today.getFullYear();
+  const month = String(today.getMonth() + 1).padStart(2, '0');
+  const day = String(today.getDate()).padStart(2, '0');
+  const todayStr = `${year}-${month}-${day}`; // local YYYY-MM-DD
+  if (entered !== todayStr) {
+    alert(`The date must be today's date (${today.toLocaleDateString()}).`);
+    dateInput.focus();
+    return;
+  }
+
+  // Log the OT event using the confirmed date
+  const now = new Date();
+  otLog.push({
+    name: emp.name,
+    phone: emp.phone || '',
+    timestamp: now.toISOString(),
+    date: today.toLocaleDateString(),
+    time: now.toLocaleTimeString(),
+    note: note
+  });
+  saveLog();
+
+  // Move this person to the end of the rotation
+  const maxPos = Math.max(...employees.map(e => e.otPosition), 0);
+  emp.otPosition = maxPos + 1;
+  // Re-normalize positions
+  const sorted = [...employees].sort((a, b) => a.otPosition - b.otPosition);
+  sorted.forEach((e, i) => e.otPosition = i);
+  save();
+  renderRotation();
+  renderOTLog();
+
+  // Clear the date so it must be re-entered next time
+  dateInput.value = '';
+}
+
+function removeEmp(emp) {
+  if (!confirm(`Remove ${emp.name}?`)) return;
+  employees = employees.filter(e => e !== emp);
+  // Re-normalize
+  employees.sort((a, b) => a.otPosition - b.otPosition).forEach((e, i) => e.otPosition = i);
+  save();
+  updateAdminUI();
+}
+
+function escapeHtml(str) {
+  const div = document.createElement('div');
+  div.textContent = str;
+  return div.innerHTML;
+}
+
+function renderOTLog() {
+  const output = document.getElementById('otLogOutput');
+  if (otLog.length === 0) {
+    output.innerHTML = '<div class="empty">No overtime events logged yet. Click “Mark OT accepted”, “OT refused”, or “No answer” on the next person to start tracking.</div>';
+    return;
+  }
+
+  // Show most recent first
+  const recent = [...otLog].reverse();
+
+  let html = '<table class="log-table"><thead><tr><th>Date</th><th>Time</th><th>Employee</th><th>Phone</th><th>Note</th><th>Logged In As</th></tr></thead><tbody>';
+  recent.forEach(entry => {
+    html += `<tr>
+      <td>${escapeHtml(entry.date || '')}</td>
+      <td>${escapeHtml(entry.time || '')}</td>
+      <td>${escapeHtml(entry.name)}</td>
+      <td>${escapeHtml(entry.phone || '')}</td>
+      <td>${escapeHtml(entry.note || '')}</td>
+      <td>${escapeHtml(entry.loggedInAs || '')}</td>
+    </tr>`;
+  });
+  html += '</tbody></table>';
+  output.innerHTML = html;
+}
+
+function downloadOTLogCSV() {
+  if (otLog.length === 0) {
+    alert('No OT events to download yet.');
+    return;
+  }
+
+  const headers = ['Date', 'Time', 'Employee', 'Phone', 'Note', 'Logged In As', 'Timestamp (ISO)'];
+  const rows = otLog.map(entry => [
+    entry.date || '',
+    entry.time || '',
+    entry.name || '',
+    entry.phone || '',
+    entry.note || '',
+    entry.loggedInAs || '',
+    entry.timestamp || ''
+  ]);
+
+  let csv = headers.join(',') + '\n';
+  rows.forEach(row => {
+    // Escape fields that contain commas or quotes
+    const escaped = row.map(field => {
+      const str = String(field);
+      if (str.includes(',') || str.includes('"') || str.includes('\n')) {
+        return `"${str.replace(/"/g, '""')}"`;
+      }
+      return str;
+    });
+    csv += escaped.join(',') + '\n';
+  });
+
+  const blob = new Blob([csv], { type: 'text/csv;charset=utf-8;' });
+  const url = URL.createObjectURL(blob);
+  const a = document.createElement('a');
+  a.href = url;
+  a.download = `ot-log-${new Date().toISOString().slice(0,10)}.csv`;
+  document.body.appendChild(a);
+  a.click();
+  document.body.removeChild(a);
+  URL.revokeObjectURL(url);
+}
+
+function clearOTLog() {
+  if (!confirm('Clear the entire overtime log? This cannot be undone.')) return;
+  otLog = [];
+  saveLog();
+  renderOTLog();
+}
+
+document.getElementById('addForm').addEventListener('submit', (e) => {
+  e.preventDefault();
+  const nameInput = document.getElementById('nameInput');
+  const phoneInput = document.getElementById('phoneInput');
+  const name = nameInput.value.trim();
+  const phone = phoneInput.value.trim();
+  if (!name || employees.some(e => e.name.toLowerCase() === name.toLowerCase())) {
+    alert('Name required and must be unique.');
+    return;
+  }
+  const maxPos = Math.max(...employees.map(e => e.otPosition), -1);
+  employees.push({ name, phone, otPosition: maxPos + 1 });
+  nameInput.value = '';
+  phoneInput.value = '';
+  save();
+  updateAdminUI();
+  nameInput.focus();
+});
+
+document.getElementById('adminPassword').addEventListener('keypress', (e) => {
+  if (e.key === 'Enter') unlockAdmin();
+});
+document.getElementById('saveProfilesBtn')?.addEventListener('click', saveProfileChanges);
+document.getElementById('unlockAdminBtn').addEventListener('click', unlockAdmin);
+document.getElementById('lockAdminBtn').addEventListener('click', lockAdmin);
+document.getElementById('downloadLogBtn').addEventListener('click', downloadOTLogCSV);
+document.getElementById('clearLogBtn').addEventListener('click', clearOTLog);
+
+load();
+</script>
+</body>
+</html>
